@@ -5,9 +5,11 @@
 #[cfg(feature = "android")]
 mod android;
 mod easing;
+mod effects;
 mod font;
 mod gifenc;
 mod json;
+mod path;
 mod project;
 mod render;
 mod scene;
@@ -203,6 +205,9 @@ fn write_element(s: &mut String, e: &Element, depth: usize) {
         ElementType::Ellipse => "ellipse",
         ElementType::Text => "text",
         ElementType::Media => "media",
+        ElementType::Path => "path",
+        ElementType::SceneRef => "scene",
+        ElementType::Camera => "camera",
     };
     s.push_str(&format!(
         "{pad}<element id=\"{}\" type=\"{ty}\" width=\"{}\" height=\"{}\" fill=\"#{:02x}{:02x}{:02x}{:02x}\"",

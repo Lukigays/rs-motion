@@ -12,6 +12,10 @@ alasan cakupan.
 - **Teks sungguhan**: glyph outline via ttf-parser + font DejaVu embedded (19 KB), multi-line, letter spacing
 - **Gradient fill**: dua stop linear (from/to/angle)
 - **Blend modes**: normal, add, screen, multiply, overlay, darken, lighten
+- **Path shapes**: SVG path data (`d=`) — M/L/H/V/C/Q/Z, absolut & relatif
+- **Efek pasca-render**: blur (box≈gaussian) & vignette, per elemen/layer
+- **Kamera**: `type="camera"` menggeser dunia (pan + zoom)
+- **Precomp**: sub-scene bernama yang dirujuk elemen `type="scene"`
 - Animator keyframe per properti: `position_x position_y scale_x scale_y rotation opacity`
 - 16 kurva easing: linear, quad/cubic, sine, smoothstep, bounce, elastic, cyclic, random, reversed
 - Format project: XML ala Alight Motion **atau** JSON ringkas
@@ -74,15 +78,20 @@ boleh punya `easing`, berlaku untuk segmen yang **berakhir** di keyframe itu).
 | `src/xml.rs`, `src/json.rs` | parser minimal tanpa dependency |
 | `src/font.rs` | font embedded + metrik teks |
 | `src/gifenc.rs` | encoder GIF + PNG (+ downscale) |
+| `src/path.rs` | parser SVG path → tiny-skia |
+| `src/effects.rs` | blur & vignette |
 | `src/android.rs` | JNI bridge (fitur `android`) |
 | `android/` | shell Kotlin + catatan build cargo-ndk |
 | `src/main.rs` | CLI |
 
 ## Contoh output
 
-- `examples/hero.gif` + `examples/hero-frame.png` — demo lengkap (teks, gradient, blend)
+- `examples/showcase.gif` + `examples/showcase-frame.png` — **semua fitur**: path bintang, blur, vignette, kamera, precomp
+- `examples/hero.gif` + `examples/hero-frame.png` — teks, gradient, blend
 - `examples/demo.gif` — kartu + titik + fade teks
 - `examples/elastic-demo.gif` — scale elastis + rotasi
+
+Dokumentasi format lengkap: [`docs/format.md`](docs/format.md)
 
 ## Status
 
@@ -90,8 +99,9 @@ boleh punya `easing`, berlaku untuk segmen yang **berakhir** di keyframe itu).
 |---|---|
 | Engine desktop (CLI, PNG/GIF) | ✅ stabil, 22 test |
 | CI GitHub Actions (fmt, clippy -D warnings, test, smoke) | ✅ |
-| JNI Android (`cargo check --features android`) | ✅ compile; build APK butuh NDK di mesinmu |
-| Efek lanjutan (blur, path shape, kamera, video) | ⏳ roadmap |
+| JNI Android | ✅ CI membuild `lib rsmotion.so` (arm64/armv7/x86_64) sebagai artifact |
+| Path shape, blur, vignette, kamera, precomp | ✅ |
+| Video (MP4) & font kustom | ⏳ roadmap |
 
 ## Lisensi
 

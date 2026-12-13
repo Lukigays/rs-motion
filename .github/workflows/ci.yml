@@ -26,4 +26,29 @@ jobs:
           ./target/release/rsmotion validate /tmp/demo.xml
           ./target/release/rsmotion gif /tmp/demo.xml --scale 0.25 /tmp/demo.gif
           ./target/release/rsmotion render examples/hero.xml --time 1500 /tmp/hero.png
-          test -s /tmp/demo.gif && test -s /tmp/hero.png
+          ./target/release/rsmotion render examples/showcase.xml --time 2600 /tmp/showcase.png
+          test -s /tmp/demo.gif && test -s /tmp/hero.png && test -s /tmp/showcase.png
+
+  android-so:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+      - name: Install Android NDK
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install "ndk;27.0.12077973" >/dev/null 2>&1 || true
+          echo "NDK_HOME=$ANDROID_HOME/ndk/27.0.12077973" >> $GITHUB_ENV
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
+      - name: Build lib rsmotion.so (arm64, armv7, x86_64)
+        run: |
+          cargo ndk -t arm64-v8a -t armeabi-v7a -t x86_64 \
+            -o android/app/src/main/jniLibs \
+            build --release --features android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rsmotion-jniLibs
+          path: android/app/src/main/jniLibs

@@ -1,11 +1,17 @@
 //! Rendering with tiny-skia (CPU rasterizer; the same role played by
 //! `libalight-nanovg` on the original: a vector canvas the scene is drawn to).
 
+use crate::effects;
 use crate::font;
+use crate::path as pathdata;
 use crate::scene::{
-    element_opacity, element_transform, Affine, Color, Element, ElementType, Scene, PROP_OPACITY,
+    camera_offset, element_opacity, element_transform, Affine, Color, Element, ElementType, Scene,
+    PROP_OPACITY,
 };
 use tiny_skia::{FillRule, Paint, PathBuilder, Pixmap, Rect, SpreadMode, Transform};
+
+/// Camera zoom animator name (kept as a plain string, like the app's `zoom`).
+pub const PROP_ZOOM: &str = "zoom";
 
 /// Blend modes modeled after the app's `scene.BlendingMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -46,7 +52,7 @@ impl BlendMode {
         }
     }
 
-    fn to_skia(self) -> tiny_skia::BlendMode {
+    pub fn to_skia(self) -> tiny_skia::BlendMode {
         use tiny_skia::BlendMode as B;
         match self {
             Self::Normal => B::SourceOver,
@@ -71,13 +77,33 @@ pub struct Gradient {
 pub fn render_frame(scene: &Scene, t_ms: i64) -> Pixmap {
     let mut pixmap = Pixmap::new(scene.width, scene.height).expect("valid pixmap size");
     pixmap.fill(to_sk_color(scene.background));
-    let origin = Affine::translate(scene.width as f32 / 2.0, scene.height as f32 / 2.0);
-    draw_element(&mut pixmap, &scene.root, t_ms, &origin, 1.0);
+    // Camera: an element named by `<scene camera="id">` (or type="camera").
+    let center = (scene.width as f32 / 2.0, scene.height as f32 / 2.0);
+    let cam = scene
+        .root
+        .children
+        .iter()
+        .find(|e| e.element_type == ElementType::Camera);
+    let (ox, oy) = match cam {
+        Some(c) => {
+            let zoom = c
+                .animator(PROP_ZOOM)
+                .map(|a| a.value_at(t_ms))
+                .unwrap_or(1.0);
+            let (bx, by) = camera_offset(c, t_ms, center);
+            let _ = zoom;
+            (bx, by)
+        }
+        None => (0.0, 0.0),
+    };
+    let origin = Affine::translate(center.0 + ox, center.1 + oy);
+    draw_element(&mut pixmap, scene, &scene.root, t_ms, &origin, 1.0);
     pixmap
 }
 
 fn draw_element(
     pixmap: &mut Pixmap,
+    scene: &Scene,
     elem: &Element,
     t_ms: i64,
     parent: &Affine,
@@ -87,20 +113,121 @@ fn draw_element(
     if opacity <= 0.001 {
         return;
     }
+    if elem.element_type == ElementType::Camera {
+        return; // camera is a transform source, not a drawable
+    }
     let transform = element_transform(elem, t_ms, parent);
 
-    if elem.element_type.draws() {
-        match elem.element_type {
-            ElementType::Rectangle => draw_rect(pixmap, elem, opacity, &transform, false),
-            ElementType::Ellipse => draw_ellipse(pixmap, elem, opacity, &transform),
-            ElementType::Text => draw_text(pixmap, elem, t_ms, opacity, &transform),
-            ElementType::Media => draw_rect(pixmap, elem, opacity, &transform, true),
-            ElementType::Group => {}
+    // Elements with post-effects render to a scratch layer, get processed,
+    // then composite back in one pass.
+    let has_effects = elem.blur_radius > 0.5 || elem.vignette_strength > 0.01;
+    if has_effects {
+        let mut layer = Pixmap::new(pixmap.width(), pixmap.height()).expect("layer size");
+        let mut any = false;
+        if elem.element_type.draws() {
+            any |= paint_element(&mut layer, scene, elem, t_ms, opacity, &transform);
         }
+        for child in &elem.children {
+            draw_element(&mut layer, scene, child, t_ms, &transform, opacity);
+            any = true;
+        }
+        if any {
+            if elem.blur_radius > 0.5 {
+                effects::blur(&mut layer, elem.blur_radius);
+            }
+            if elem.vignette_strength > 0.01 {
+                effects::vignette(&mut layer, elem.vignette_strength, elem.vignette_radius);
+            }
+            composite(pixmap, &layer);
+        }
+        return;
+    }
+
+    if elem.element_type.draws() {
+        paint_element(pixmap, scene, elem, t_ms, opacity, &transform);
     }
     for child in &elem.children {
-        draw_element(pixmap, child, t_ms, &transform, opacity);
+        draw_element(pixmap, scene, child, t_ms, &transform, opacity);
     }
+}
+
+/// Paint one element's own geometry. Returns true if something was drawn.
+fn paint_element(
+    pixmap: &mut Pixmap,
+    scene: &Scene,
+    elem: &Element,
+    t_ms: i64,
+    opacity: f32,
+    transform: &Affine,
+) -> bool {
+    match elem.element_type {
+        ElementType::Rectangle => {
+            draw_rect(pixmap, elem, opacity, transform, false);
+            true
+        }
+        ElementType::Ellipse => {
+            draw_ellipse(pixmap, elem, opacity, transform);
+            true
+        }
+        ElementType::Text => {
+            draw_text(pixmap, elem, t_ms, opacity, transform);
+            true
+        }
+        ElementType::Media => {
+            draw_rect(pixmap, elem, opacity, transform, true);
+            true
+        }
+        ElementType::Path => {
+            let Some(d) = &elem.path_data else {
+                return false;
+            };
+            let Ok(path) = pathdata::parse(d) else {
+                return false;
+            };
+            pixmap.fill_path(
+                &path,
+                &shape_paint(elem, opacity, elem.blend, transform),
+                FillRule::Winding,
+                transform.to_tiny_skia(),
+                None,
+            );
+            true
+        }
+        ElementType::SceneRef => {
+            let Some(name) = &elem.scene_ref else {
+                return false;
+            };
+            let Some(sub) = scene.library.get(name) else {
+                return false;
+            };
+            // Render the sub-scene offscreen, then draw it scaled to the
+            // sub-scene bounds at this element's transform.
+            let mut subpix = render_frame(sub, t_ms);
+            let ox = (elem.width / sub.width.max(1) as f32).max(0.0);
+            let oy = (elem.height / sub.height.max(1) as f32).max(0.0);
+            let local = Affine::scale(ox, oy)
+                .then(&Affine::translate(
+                    -(sub.width as f32) / 2.0,
+                    -(sub.height as f32) / 2.0,
+                ))
+                .then(transform);
+            let paint = tiny_skia::PixmapPaint {
+                opacity: opacity.clamp(0.0, 1.0),
+                blend_mode: elem.blend.to_skia(),
+                ..Default::default()
+            };
+            pixmap.draw_pixmap(0, 0, subpix.as_ref(), &paint, local.to_tiny_skia(), None);
+            let _ = &mut subpix;
+            true
+        }
+        ElementType::Group | ElementType::Camera => false,
+    }
+}
+
+/// Source-over composite of `layer` onto `pixmap`.
+fn composite(base: &mut Pixmap, layer: &Pixmap) {
+    let paint = tiny_skia::PixmapPaint::default();
+    base.draw_pixmap(0, 0, layer.as_ref(), &paint, Transform::identity(), None);
 }
 
 fn to_sk_paint(color: Color, blend: BlendMode) -> Paint<'static> {

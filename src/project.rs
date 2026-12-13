@@ -40,6 +40,33 @@ pub fn load_xml(text: &str) -> Result<Scene, String> {
         idx += 1;
         scene.root.children.push(parse_element(child, &mut idx)?);
     }
+    // Library sub-scenes: <scene id="name" ...> children (precomp sources)
+    for sub in root.children_named("scene") {
+        let name = sub
+            .attr("id")
+            .or_else(|| sub.attr("name"))
+            .unwrap_or("sub")
+            .to_string();
+        let mut sub_scene = Scene::new(
+            sub.i64_attr("width").unwrap_or(scene.width as i64).max(1) as u32,
+            sub.i64_attr("height").unwrap_or(scene.height as i64).max(1) as u32,
+            sub.i64_attr("duration").unwrap_or(scene.duration_ms).max(1),
+            sub.i64_attr("fps")
+                .unwrap_or(scene.fps as i64)
+                .clamp(1, 120) as u32,
+        );
+        if let Some(bg) = sub.attr("background").and_then(Color::parse) {
+            sub_scene.background = bg;
+        }
+        for child in sub.children_named("element") {
+            idx += 1;
+            sub_scene
+                .root
+                .children
+                .push(parse_element(child, &mut idx)?);
+        }
+        scene.library.insert(name, sub_scene);
+    }
     Ok(scene)
 }
 
@@ -82,6 +109,24 @@ fn parse_element(node: &XmlNode, idx: &mut usize) -> Result<Element, String> {
     if let Some(b) = node.attr("blend") {
         elem.blend = crate::render::BlendMode::parse(b);
     }
+    if let Some(d) = node.attr("d").or_else(|| node.attr("path")) {
+        elem.path_data = Some(d.to_string());
+    }
+    if let Some(v) = node.f32_attr("blur") {
+        elem.blur_radius = v;
+    }
+    if let Some(v) = node.f32_attr("vignette") {
+        elem.vignette_strength = v;
+    }
+    if let Some(v) = node.f32_attr("vignetteRadius") {
+        elem.vignette_radius = v;
+    }
+    if let Some(s) = node.attr("scene") {
+        elem.scene_ref = Some(s.to_string());
+    }
+    if let Some(s) = node.attr("parent") {
+        elem.parent_link = Some(s.to_string());
+    }
     if let (Some(from), Some(to)) = (
         node.attr("gradientFrom").and_then(Color::parse),
         node.attr("gradientTo").and_then(Color::parse),
@@ -95,13 +140,14 @@ fn parse_element(node: &XmlNode, idx: &mut usize) -> Result<Element, String> {
 
     // Property attributes on the element set static values: x, y, scale,
     // scaleX, scaleY, rotation, opacity.
-    let static_map: [(&str, &[&str]); 6] = [
+    let static_map: [(&str, &[&str]); 7] = [
         ("position_x", &["x", "posX"]),
         ("position_y", &["y", "posY"]),
         ("scale_x", &["scaleX", "scale"]),
         ("scale_y", &["scaleY", "scale"]),
         ("rotation", &["rotation", "rotate"]),
         ("opacity", &["opacity"]),
+        ("zoom", &["zoom"]),
     ];
     for (prop, aliases) in static_map {
         for alias in aliases {
@@ -210,6 +256,46 @@ pub fn load_json(text: &str) -> Result<Scene, String> {
             scene.root.children.push(parse_json_element(e, &mut idx)?);
         }
     }
+    if let Some(scenes) = obj.get("scenes").and_then(|v| v.as_object()) {
+        for (name, val) in scenes {
+            let s_obj = val.as_object().ok_or("scenes entries must be objects")?;
+            let mut sub = Scene::new(
+                s_obj
+                    .get("width")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(scene.width as i64)
+                    .max(1) as u32,
+                s_obj
+                    .get("height")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(scene.height as i64)
+                    .max(1) as u32,
+                s_obj
+                    .get("duration")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(scene.duration_ms)
+                    .max(1),
+                s_obj
+                    .get("fps")
+                    .and_then(|v| v.as_i64())
+                    .unwrap_or(scene.fps as i64)
+                    .clamp(1, 120) as u32,
+            );
+            if let Some(bg) = s_obj
+                .get("background")
+                .and_then(|v| v.as_str())
+                .and_then(Color::parse)
+            {
+                sub.background = bg;
+            }
+            if let Some(elems) = s_obj.get("elements").and_then(|v| v.as_array()) {
+                for e in elems {
+                    sub.root.children.push(parse_json_element(e, &mut idx)?);
+                }
+            }
+            scene.library.insert(name.clone(), sub);
+        }
+    }
     Ok(scene)
 }
 
@@ -259,6 +345,18 @@ fn parse_json_element(v: &crate::json::Json, idx: &mut usize) -> Result<Element,
     }
     if let Some(b) = obj.get("blend").and_then(|v| v.as_str()) {
         elem.blend = crate::render::BlendMode::parse(b);
+    }
+    if let Some(d) = obj.get("d").and_then(|v| v.as_str()) {
+        elem.path_data = Some(d.to_string());
+    }
+    if let Some(v) = obj.get("blur").and_then(|v| v.as_f32()) {
+        elem.blur_radius = v;
+    }
+    if let Some(v) = obj.get("vignette").and_then(|v| v.as_f32()) {
+        elem.vignette_strength = v;
+    }
+    if let Some(s) = obj.get("scene").and_then(|v| v.as_str()) {
+        elem.scene_ref = Some(s.to_string());
     }
     if let (Some(from), Some(to)) = (
         obj.get("gradientFrom")

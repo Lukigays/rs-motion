@@ -14,14 +14,16 @@ pub const PROP_SCALE_X: &str = "scale_x";
 pub const PROP_SCALE_Y: &str = "scale_y";
 pub const PROP_ROTATION: &str = "rotation";
 pub const PROP_OPACITY: &str = "opacity";
+pub const PROP_ZOOM: &str = "zoom";
 
-pub const ALL_PROPS: [&str; 6] = [
+pub const ALL_PROPS: [&str; 7] = [
     PROP_POS_X,
     PROP_POS_Y,
     PROP_SCALE_X,
     PROP_SCALE_Y,
     PROP_ROTATION,
     PROP_OPACITY,
+    PROP_ZOOM,
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -32,6 +34,12 @@ pub enum ElementType {
     Text,
     /// Placeholder for media; renders as a tinted rect with a label.
     Media,
+    /// Free-form shape from SVG-style path data (`d="..."`).
+    Path,
+    /// Reference to another scene (`scene="src"`), rendered in place (precomp).
+    SceneRef,
+    /// Camera: moves/zooms the world; not drawn itself.
+    Camera,
 }
 
 impl ElementType {
@@ -42,13 +50,16 @@ impl ElementType {
             "ellipse" | "circle" => Ok(Self::Ellipse),
             "text" => Ok(Self::Text),
             "image" | "video" | "audio" | "media" => Ok(Self::Media),
+            "path" | "shape_path" => Ok(Self::Path),
+            "camera" => Ok(Self::Camera),
+            "scene" | "precomp" | "scene_ref" => Ok(Self::SceneRef),
             other => Err(format!("unknown element type '{other}'")),
         }
     }
 
     /// Whether the element paints; groups only parent their children.
     pub fn draws(&self) -> bool {
-        !matches!(self, Self::Group)
+        !matches!(self, Self::Group | Self::Camera)
     }
 }
 
@@ -138,7 +149,7 @@ pub struct Element {
     pub id: String,
     pub element_type: ElementType,
     /// Center position relative to the parent's center, px.
-    pub animators: [Animator; 6],
+    pub animators: [Animator; 7],
     /// Static fill color.
     pub fill: Color,
     /// Corner radius for rectangles, px.
@@ -156,6 +167,17 @@ pub struct Element {
     pub gradient: Option<crate::render::Gradient>,
     /// Blend mode applied when painting this element.
     pub blend: crate::render::BlendMode,
+    /// SVG path data for `ElementType::Path` (parsed lazily at render time).
+    pub path_data: Option<String>,
+    /// Post-effect: blur radius in px (0 = off).
+    pub blur_radius: f32,
+    /// Post-effect: vignette strength 0..1 (0 = off) and falloff start fraction.
+    pub vignette_strength: f32,
+    pub vignette_radius: f32,
+    /// Cross-scene reference name for `ElementType::SceneRef`.
+    pub scene_ref: Option<String>,
+    /// Camera binding: name of the camera element that moves this layer.
+    pub parent_link: Option<String>,
     /// Children render on top, inheriting the parent transform.
     pub children: Vec<Element>,
 }
@@ -172,6 +194,7 @@ impl Element {
                 Animator::static_value(1.0), // scale y
                 Animator::static_value(0.0), // rotation
                 Animator::static_value(1.0), // opacity
+                Animator::static_value(1.0), // zoom (camera)
             ],
             fill: Color(255, 255, 255, 255),
             corner_radius: 0.0,
@@ -183,6 +206,12 @@ impl Element {
             letter_spacing: 0.0,
             gradient: None,
             blend: crate::render::BlendMode::Normal,
+            path_data: None,
+            blur_radius: 0.0,
+            vignette_strength: 0.0,
+            vignette_radius: 0.5,
+            scene_ref: None,
+            parent_link: None,
             children: Vec::new(),
         }
     }
@@ -221,6 +250,8 @@ pub struct Scene {
     pub fps: u32,
     pub background: Color,
     pub root: Element,
+    /// Named sub-scenes usable by `ElementType::SceneRef` elements.
+    pub library: std::collections::BTreeMap<String, Scene>,
 }
 
 impl Scene {
@@ -232,6 +263,7 @@ impl Scene {
             fps,
             background: Color(0, 0, 0, 255),
             root: Element::new("root", ElementType::Group),
+            library: std::collections::BTreeMap::new(),
         }
     }
 
@@ -318,6 +350,32 @@ impl Affine {
     pub fn to_tiny_skia(self) -> tiny_skia::Transform {
         tiny_skia::Transform::from_row(self.a, self.b, self.c, self.d, self.e, self.f)
     }
+}
+
+/// World offset contributed by a camera element at `t_ms` (negative of its
+/// animated position, so moving the camera right scrolls the world left).
+pub fn camera_offset(camera: &Element, t_ms: i64, scene_center: (f32, f32)) -> (f32, f32) {
+    let x = camera
+        .animator(PROP_POS_X)
+        .map(|a| a.value_at(t_ms))
+        .unwrap_or(0.0);
+    let y = camera
+        .animator(PROP_POS_Y)
+        .map(|a| a.value_at(t_ms))
+        .unwrap_or(0.0);
+    let zoom = camera
+        .animator("zoom")
+        .map(|a| a.value_at(t_ms))
+        .unwrap_or(1.0);
+    let rot = camera
+        .animator(PROP_ROTATION)
+        .map(|a| a.value_at(t_ms))
+        .unwrap_or(0.0);
+    let _ = rot;
+    (
+        -x * zoom + scene_center.0 * (1.0 - zoom),
+        -y * zoom + scene_center.1 * (1.0 - zoom),
+    )
 }
 
 /// Transform of one element at time `t_ms`, in scene coordinates.

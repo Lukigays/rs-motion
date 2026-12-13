@@ -1,0 +1,90 @@
+<scene width="1080" height="1080" duration="3000" fps="30" background="#080b14">
+
+  <!-- Camera: pans right and zooms in over time -->
+  <element id="cam" type="camera">
+    <animator property="position_x" easing="in_out_cubic">
+      <keyframe time="0" value="0"/><keyframe time="3000" value="70"/>
+    </animator>
+    <animator property="zoom" easing="in_out_sine">
+      <keyframe time="0" value="1"/><keyframe time="3000" value="1"/>
+    </animator>
+  </element>
+
+  <!-- Background gradient card with vignette -->
+  <element id="bg" type="rect" width="980" height="700" cornerRadius="80"
+           gradientFrom="#111827" gradientTo="#1f2937" gradientAngle="60" vignette="0.65" vignetteRadius="0.45"/>
+
+  <!-- Blurred glow orb behind the star -->
+  <element id="glow" type="ellipse" width="460" height="460" fill="#4da3ff" blur="18"
+           blend="add" x="-140" y="-150">
+    <animator property="opacity">
+      <keyframe time="0" value="0"/><keyframe time="1200" value="0.5"/>
+    </animator>
+    <animator property="scale_x" easing="in_out_sine">
+      <keyframe time="0" value="0.6"/><keyframe time="1500" value="1"/><keyframe time="3000" value="0.6"/>
+    </animator>
+    <animator property="scale_y" easing="in_out_sine">
+      <keyframe time="0" value="0.6"/><keyframe time="1500" value="1"/><keyframe time="3000" value="0.6"/>
+    </animator>
+  </element>
+
+  <!-- Free-form star (SVG path) with gradient -->
+  <element id="star" type="path" width="300" height="300"
+           d="M -18.8 -110.9 Q 0.0 -160.0 18.8 -110.9 Q 37.6 -61.8 90.1 -59.1 Q 142.7 -56.4 101.8 -23.3 Q 60.9 9.8 74.5 60.6 Q 88.2 111.4 44.1 82.7 Q 0.0 54.0 -44.1 82.7 Q -88.2 111.4 -74.5 60.6 Q -60.9 9.8 -101.8 -23.3 Q -142.7 -56.4 -90.1 -59.1 Q -37.6 -61.8 -18.8 -110.9 Z"
+           gradientFrom="#f59e0b" gradientTo="#ef4444" gradientAngle="30">
+    <animator property="rotation" easing="out_cubic">
+      <keyframe time="0" value="-90"/><keyframe time="1800" value="0"/>
+    </animator>
+    <animator property="scale_x" easing="out_elastic">
+      <keyframe time="300" value="0.2"/><keyframe time="1700" value="1"/>
+    </animator>
+    <animator property="scale_y" easing="out_elastic">
+      <keyframe time="300" value="0.2"/><keyframe time="1700" value="1"/>
+    </animator>
+    <animator property="position_y" easing="out_cubic">
+      <keyframe time="0" value="-320"/><keyframe time="1400" value="0"/>
+    </animator>
+  </element>
+
+  <!-- Nested scene reference (precomp): a mini badge rendered as its own scene -->
+  <element id="badge" type="scene" scene="bbadge" width="220" height="220" x="250" y="180">
+    <animator property="opacity">
+      <keyframe time="1400" value="0"/><keyframe time="2200" value="1"/>
+    </animator>
+    <animator property="scale_x" easing="out_bounce">
+      <keyframe time="1400" value="0"/><keyframe time="2300" value="1"/>
+    </animator>
+    <animator property="scale_y" easing="out_bounce">
+      <keyframe time="1400" value="0"/><keyframe time="2300" value="1"/>
+    </animator>
+  </element>
+
+  <!-- Title text -->
+  <element id="title" type="text" text="RUST PATH" fontSize="96" textColor="#ffffff"
+           letterSpacing="6" y="300">
+    <animator property="opacity" easing="smoothstep">
+      <keyframe time="700" value="0"/><keyframe time="1700" value="1"/>
+    </animator>
+    <animator property="position_y" easing="out_cubic">
+      <keyframe time="700" value="360"/><keyframe time="1800" value="300"/>
+    </animator>
+  </element>
+  <element id="sub" type="text" text="paths · blur · vignette · camera · precomp" font-size="42"
+           fontSize="38" textColor="#93a4bd" y="392">
+    <animator property="opacity" easing="smoothstep">
+      <keyframe time="1500" value="0"/><keyframe time="2400" value="1"/>
+    </animator>
+  </element>
+
+  <!-- Sub-scene used by the precomp reference above -->
+  <scene id="bbadge" width="220" height="220" background="#00000000">
+    <element id="ring" type="ellipse" width="200" height="200" fill="#22d3ee" opacity="0.16" blur="8"/>
+    <element id="dot" type="ellipse" width="120" height="120"
+             gradientFrom="#22d3ee" gradientTo="#a78bfa" gradientAngle="45">
+      <animator property="rotation" easing="linear">
+        <keyframe time="0" value="0"/><keyframe time="3000" value="360"/>
+      </animator>
+    </element>
+    <element id="mark" type="text" text="R" fontSize="84" textColor="#04121a"/>
+  </scene>
+</scene>
