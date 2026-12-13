@@ -1,0 +1,6 @@
+{"scene":{"width":540,"height":540,"duration":1200,"fps":30,"background":"#221133"},
+ "elements":[{"id":"ring","type":"ellipse","width":300,"height":300,"fill":"#ffcc00",
+   "scale_x":[{"time":0,"value":0.1},{"time":1200,"value":1,"easing":"out_elastic"}],
+   "scale_y":[{"time":0,"value":0.1},{"time":1200,"value":1,"easing":"out_elastic"}],
+   "rotation":[{"time":0,"value":0},{"time":1200,"value":180,"easing":"linear"}],
+   "opacity":[{"time":0,"value":0},{"time":300,"value":1,"easing":"smoothstep"}]}]}

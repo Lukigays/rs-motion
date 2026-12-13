@@ -1,0 +1,42 @@
+<scene width="1080" height="1080" duration="2400" fps="30" background="#0b0f19">
+  <element id="bg" type="rect" width="900" height="600" cornerRadius="72"
+           gradientFrom="#1e293b" gradientTo="#0f172a" gradientAngle="45"/>
+  <element id="card" type="rect" width="380" height="380" cornerRadius="56" fill="#d97757">
+    <animator property="position_x" easing="out_cubic">
+      <keyframe time="0" value="-620"/><keyframe time="1100" value="-160"/>
+    </animator>
+    <animator property="rotation" easing="out_bounce">
+      <keyframe time="0" value="-30"/><keyframe time="1500" value="0"/>
+    </animator>
+    <animator property="scale_x" easing="out_elastic">
+      <keyframe time="200" value="0.3"/><keyframe time="1600" value="1"/>
+    </animator>
+    <animator property="scale_y" easing="out_elastic">
+      <keyframe time="200" value="0.3"/><keyframe time="1600" value="1"/>
+    </animator>
+  </element>
+  <element id="glow" type="ellipse" width="420" height="420" fill="#4da3ff" blend="add"
+           x="240" y="-180">
+    <animator property="opacity">
+      <keyframe time="0" value="0"/><keyframe time="1200" value="0.55"/>
+    </animator>
+    <animator property="position_y" easing="in_out_sine">
+      <keyframe time="0" value="-260"/><keyframe time="1200" value="-180"/><keyframe time="2400" value="-260"/>
+    </animator>
+  </element>
+  <element id="title" type="text" text="RS MOTION" fontSize="120" textColor="#ffffff"
+           letterSpacing="6" y="270">
+    <animator property="opacity" easing="smoothstep">
+      <keyframe time="500" value="0"/><keyframe time="1400" value="1"/>
+    </animator>
+    <animator property="position_y" easing="out_cubic">
+      <keyframe time="500" value="330"/><keyframe time="1600" value="270"/>
+    </animator>
+  </element>
+  <element id="sub" type="text" text="keyframes + easing, rebuilt in Rust" fontSize="44"
+           textColor="#94a3b8" y="380">
+    <animator property="opacity">
+      <keyframe time="1000" value="0"/><keyframe time="1900" value="1"/>
+    </animator>
+  </element>
+</scene>

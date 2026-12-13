@@ -1,0 +1,37 @@
+<scene width="1080" height="1080" duration="2000" fps="30" background="#0d1117">
+  <element id="card" type="rect" width="420" height="420" cornerRadius="48" fill="#d97757">
+    <animator property="position_x" easing="out_cubic">
+      <keyframe time="0" value="-540"/>
+      <keyframe time="1200" value="0"/>
+    </animator>
+    <animator property="rotation" easing="out_bounce">
+      <keyframe time="0" value="-45"/>
+      <keyframe time="1400" value="0"/>
+    </animator>
+    <animator property="scale_x" easing="out_elastic">
+      <keyframe time="300" value="0.2"/>
+      <keyframe time="1800" value="1"/>
+    </animator>
+    <animator property="scale_y" easing="out_elastic">
+      <keyframe time="300" value="0.2"/>
+      <keyframe time="1800" value="1"/>
+    </animator>
+  </element>
+  <element id="dot" type="ellipse" width="120" height="120" fill="#4da3ff" y="-220">
+    <animator property="position_x" easing="in_out_sine">
+      <keyframe time="0" value="-300"/>
+      <keyframe time="1000" value="300"/>
+      <keyframe time="2000" value="-300"/>
+    </animator>
+    <animator property="opacity">
+      <keyframe time="0" value="0.3"/>
+      <keyframe time="1000" value="1"/>
+    </animator>
+  </element>
+  <element id="title" type="text" text="RS MOTION" fontSize="96" textColor="#f0f6fc" y="320" fill="#f0f6fc">
+    <animator property="opacity" easing="smoothstep">
+      <keyframe time="400" value="0"/>
+      <keyframe time="1500" value="1"/>
+    </animator>
+  </element>
+</scene>

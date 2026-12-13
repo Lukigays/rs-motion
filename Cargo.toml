@@ -1,0 +1,24 @@
+[package]
+name = "rsmotion"
+version = "0.1.0"
+edition = "2021"
+description = "Rust motion-graphics engine: scene graph, keyframe animators, easing, PNG/GIF rendering (Alight Motion core subset)"
+license = "MIT"
+repository = "https://github.com/your-username/rs-motion"
+
+[dependencies]
+gif = "0.14.2"
+png = "0.18.1"
+tiny-skia = "0.12.0"
+ttf-parser = "0.25.1"
+jni = { version = "0.21", optional = true }
+
+[features]
+default = []
+android = ["jni"]
+
+[profile.release]
+opt-level = 3
+lto = true
+strip = true
+panic = "abort"
