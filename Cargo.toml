@@ -4,7 +4,11 @@ version = "0.1.0"
 edition = "2021"
 description = "Rust motion-graphics engine: scene graph, keyframe animators, easing, PNG/GIF rendering (Alight Motion core subset)"
 license = "MIT"
-repository = "https://github.com/your-username/rs-motion"
+repository = "https://github.com/Lukigays/rs-motion"
+
+[lib]
+name = "rsmotion"
+crate-type = ["rlib", "cdylib"]
 
 [dependencies]
 gif = "0.14.2"

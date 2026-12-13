@@ -2,20 +2,9 @@
 //! workflow of Alight Motion: scene graph, keyframed animators with easing,
 //! and frame rendering. See docs/PORT-NOTES.md for scope and provenance.
 
-#[cfg(feature = "android")]
-mod android;
-mod easing;
-mod effects;
-mod font;
-mod gifenc;
-mod json;
-mod path;
-mod project;
-mod render;
-mod scene;
-mod xml;
-
-use scene::{Animator, Element, ElementType, Keyframe, Scene, ALL_PROPS};
+use rsmotion::gifenc;
+use rsmotion::project;
+use rsmotion::scene::{Animator, Element, ElementType, Keyframe, Scene, ALL_PROPS};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
